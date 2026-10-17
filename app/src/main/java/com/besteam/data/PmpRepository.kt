@@ -28,6 +28,10 @@ object PmpRepository {
     private val KEY_RESULTS = stringPreferencesKey("past_results")
     private val KEY_LESSONS = stringSetPreferencesKey("completed_lessons")
     private val KEY_SEEN = stringSetPreferencesKey("seen_questions")
+    private val KEY_MISSED = stringSetPreferencesKey("missed_questions")
+
+    /** Pseudo-module id for the practice quiz built from missed questions. */
+    const val WEAK_SPOTS_ID = "weak_spots"
 
     // Control characters, so they can never collide with module titles.
     private const val FIELD_SEP = "\u001F"
@@ -48,6 +52,10 @@ object PmpRepository {
     /** Question ids already served, so repeat attempts draw fresh material. */
     private val _seenQuestions = MutableStateFlow<Set<Int>>(emptySet())
 
+    /** Ids of questions last answered wrongly; cleared when answered correctly. */
+    private val _missedQuestions = MutableStateFlow<Set<Int>>(emptySet())
+    val missedQuestions: StateFlow<Set<Int>> = _missedQuestions.asStateFlow()
+
     private val _totalPoints = MutableStateFlow(0)
     val totalPoints: StateFlow<Int> = _totalPoints.asStateFlow()
 
@@ -66,6 +74,7 @@ object PmpRepository {
             _pastResults.value = decodeResults(prefs[KEY_RESULTS])
             _completedLessons.value = prefs[KEY_LESSONS] ?: emptySet()
             _seenQuestions.value = prefs[KEY_SEEN].orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+            _missedQuestions.value = prefs[KEY_MISSED].orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
             recalculatePoints()
             _isLoaded.value = true
         }
@@ -88,6 +97,7 @@ object PmpRepository {
         val unlocked = _unlockedAchievements.value
         val lessons = _completedLessons.value
         val seen = _seenQuestions.value.map { it.toString() }.toSet()
+        val missed = _missedQuestions.value.map { it.toString() }.toSet()
         val encoded = encodeResults(_pastResults.value)
         scope.launch {
             store.edit { prefs ->
@@ -95,6 +105,7 @@ object PmpRepository {
                 prefs[KEY_RESULTS] = encoded
                 prefs[KEY_LESSONS] = lessons
                 prefs[KEY_SEEN] = seen
+                prefs[KEY_MISSED] = missed
             }
         }
     }
@@ -142,6 +153,7 @@ object PmpRepository {
         _unlockedAchievements.value = emptySet()
         _completedLessons.value = emptySet()
         _seenQuestions.value = emptySet()
+        _missedQuestions.value = emptySet()
         _totalPoints.value = 0
         persist()
     }
@@ -195,6 +207,37 @@ object PmpRepository {
         persist()
         return drawn
     }
+
+    // ---------------------------------------------------------------------
+    // Weak spots
+    // ---------------------------------------------------------------------
+
+    /** Remembers a miss, or forgives it once the question is answered correctly. */
+    fun recordAnswer(questionId: Int, correct: Boolean) {
+        val current = _missedQuestions.value
+        val updated = if (correct) current - questionId else current + questionId
+        if (updated == current) return
+        _missedQuestions.value = updated
+        persist()
+    }
+
+    /** Practice set drawn from questions currently marked as missed. */
+    fun drawWeakSpots(count: Int = QuizConfig.QUESTIONS_PER_QUIZ): List<Question> {
+        val missed = _missedQuestions.value
+        if (missed.isEmpty()) return emptyList()
+        return QuestionBank.modules()
+            .flatMap { it.questions }
+            .filter { it.id in missed }
+            .shuffled()
+            .take(count)
+    }
+
+    fun weakSpotsModule(): PmpModule = PmpModule(
+        id = WEAK_SPOTS_ID,
+        title = "Weak Spots",
+        description = "Questions you missed. Answer one correctly and it leaves the list.",
+        questions = emptyList()
+    )
 
     // ---------------------------------------------------------------------
     // Quiz scoring

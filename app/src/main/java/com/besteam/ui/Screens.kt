@@ -189,6 +189,7 @@ fun ModulesScreen(
     onBack: () -> Unit
 ) {
     val pastResults by viewModel.pastResults.collectAsStateWithLifecycle()
+    val missed by viewModel.missedQuestions.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -206,11 +207,42 @@ fun ModulesScreen(
             modifier = Modifier.padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (missed.isNotEmpty()) {
+                item {
+                    WeakSpotsCard(
+                        count = missed.size,
+                        onClick = { onModuleSelected(PmpRepository.WEAK_SPOTS_ID) }
+                    )
+                }
+            }
             items(viewModel.modules) { module ->
                 ModuleCard(
                     module = module,
                     best = viewModel.bestScoreFor(module.id, pastResults),
                     onClick = { onModuleSelected(module.id) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeakSpotsCard(count: Int, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        )
+    ) {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Replay, contentDescription = null)
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Weak spots", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "$count missed question${if (count == 1) "" else "s"}  •  practice only, no points",
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
@@ -267,7 +299,8 @@ fun ModuleCard(module: PmpModule, best: QuizResult?, onClick: () -> Unit) {
 @Composable
 fun QuizScreen(
     moduleId: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenLesson: (String) -> Unit = {}
 ) {
     val viewModel: QuizViewModel = viewModel(factory = QuizViewModelFactory(moduleId))
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -276,13 +309,35 @@ fun QuizScreen(
     var infoIndex by remember { mutableStateOf<Int?>(null) }
 
     if (state.isFinished) {
+        val lesson = remember(moduleId) {
+            PmpRepository.getLessons().firstOrNull { it.linkedQuizModuleId == moduleId }
+        }
         ResultScreen(
             score = state.score,
             total = state.questions.size,
             outcome = state.outcome,
             onRetry = { viewModel.retry() },
-            onBack = onBack
+            onBack = onBack,
+            lessonTitle = lesson?.title,
+            onOpenLesson = { lesson?.let { onOpenLesson(it.id) } }
         )
+        return
+    }
+
+    if (state.questions.isEmpty()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Mascot(mood = MascotMood.CELEBRATE, modifier = Modifier.size(120.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+            Text("No weak spots left", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("Every question you missed has since been answered correctly.")
+            Spacer(modifier = Modifier.height(20.dp))
+            Button(onClick = onBack) { Text("Back to Modules") }
+        }
         return
     }
 
@@ -509,7 +564,9 @@ fun ResultScreen(
     total: Int,
     outcome: SubmitOutcome?,
     onRetry: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    lessonTitle: String? = null,
+    onOpenLesson: () -> Unit = {}
 ) {
     val percentage = if (total > 0) (score.toFloat() / total) * 100 else 0f
 
@@ -563,6 +620,14 @@ fun ResultScreen(
         Spacer(modifier = Modifier.height(28.dp))
         Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Retry Quiz") }
         Spacer(modifier = Modifier.height(8.dp))
+        if (lessonTitle != null) {
+            OutlinedButton(onClick = onOpenLesson, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Lightbulb, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Read the lesson: $lessonTitle")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to Modules") }
         Spacer(modifier = Modifier.height(24.dp))
     }

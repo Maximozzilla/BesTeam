@@ -1,6 +1,14 @@
 *.iml
 .gradle
 /local.properties
+
+# Release signing: never commit keys or their passwords
+keystore.properties
+*.jks
+*.keystore
+
+# Scratch
+write-test.txt
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml

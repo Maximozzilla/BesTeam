@@ -17,6 +17,7 @@ class MainViewModel : ViewModel() {
     val allAchievements: List<Achievement> = PmpRepository.allAchievements
     val totalPoints: StateFlow<Int> = PmpRepository.totalPoints
     val isLoaded: StateFlow<Boolean> = PmpRepository.isLoaded
+    val missedQuestions: StateFlow<Set<Int>> = PmpRepository.missedQuestions
 
     fun getAchievementCount(): Int = allAchievements.size
 

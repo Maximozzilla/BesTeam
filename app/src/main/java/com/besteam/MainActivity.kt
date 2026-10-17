@@ -92,7 +92,8 @@ fun PmpApp() {
             ) { backStackEntry ->
                 QuizScreen(
                     moduleId = backStackEntry.arguments?.getString("moduleId") ?: "",
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onOpenLesson = { lessonId -> navController.navigate("lesson/$lessonId") }
                 )
             }
         }

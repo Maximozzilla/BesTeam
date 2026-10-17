@@ -24,13 +24,16 @@ data class QuizState(
 )
 
 class QuizViewModel(private val moduleId: String) : ViewModel() {
-    private val module = PmpRepository.getModules().first { it.id == moduleId }
+    private val isWeakSpots = moduleId == PmpRepository.WEAK_SPOTS_ID
+    private val module = if (isWeakSpots) PmpRepository.weakSpotsModule()
+    else PmpRepository.getModules().first { it.id == moduleId }
 
     private val _uiState = MutableStateFlow(newAttempt())
     val uiState: StateFlow<QuizState> = _uiState.asStateFlow()
 
     private fun newAttempt(): QuizState {
-        val drawn = PmpRepository.drawQuestions(module).map { shuffleOptions(it) }
+        val drawn = (if (isWeakSpots) PmpRepository.drawWeakSpots() else PmpRepository.drawQuestions(module))
+            .map { shuffleOptions(it) }
         return QuizState(module = module, questions = drawn)
     }
 
@@ -53,6 +56,7 @@ class QuizViewModel(private val moduleId: String) : ViewModel() {
 
         val question = state.questions[state.currentQuestionIndex]
         val isCorrect = index == question.correctIndex
+        PmpRepository.recordAnswer(question.id, isCorrect)
 
         _uiState.value = state.copy(
             selectedOptionIndex = index,
@@ -73,7 +77,10 @@ class QuizViewModel(private val moduleId: String) : ViewModel() {
                 showExplanation = false
             )
         } else {
-            val outcome = PmpRepository.submitResult(module, state.score, state.questions.size)
+            // Weak-spot practice earns no points and never counts toward module
+            // achievements, so it cannot be farmed or skew 'complete all modules'.
+            val outcome = if (isWeakSpots) null
+            else PmpRepository.submitResult(module, state.score, state.questions.size)
             _uiState.value = state.copy(isFinished = true, outcome = outcome)
         }
     }
