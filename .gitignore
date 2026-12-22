@@ -1,23 +1,38 @@
+# --- Build output & IDE ---
+build/
+*/build/
+.gradle/
+.gradle-user/
+.kotlin/
+.idea/
 *.iml
-.gradle
-/local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+.artifacts/
 
-# Release signing: never commit keys or their passwords
-keystore.properties
+# --- Local machine settings ---
+local.properties
+
+# --- Signing keys & secrets (never commit) ---
 *.jks
 *.keystore
+keystore.properties
+signing.properties
+*.pem
+*.p12
+.env
+*_key
 
-# Scratch
-write-test.txt
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+# --- Build artifacts ---
+*.apk
+*.aab
+*.idsig
+*.zip
+
+# --- OS junk ---
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
+Thumbs.db
+nul
+
+app/release/

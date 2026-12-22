@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BesTeam"
+rootProject.name = "ProfPM"
 include(":app")
  

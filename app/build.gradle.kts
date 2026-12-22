@@ -7,7 +7,7 @@ plugins {
 
 // Release signing is picked up from keystore.properties in the project root, if present.
 // Create that file locally (and keep it out of version control) with:
-//   storeFile=C:/path/to/besteam-release.jks
+//   storeFile=C:/path/to/profpm-release.jks
 //   storePassword=...
 //   keyAlias=...
 //   keyPassword=...
@@ -19,13 +19,13 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.besteam"
+    namespace = "com.maximozzilla.profpm"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.besteam"
+        applicationId = "com.maximozzilla.profpm"
         // 26 is the floor for adaptive launcher icons, which the template generates
         // into mipmap-anydpi with no version qualifier. Android 8.0 covers
         // effectively every device still in service.
